@@ -13,6 +13,7 @@ from pymongo.errors import PyMongoError
 from app.ai.ollama import OllamaUnavailable, chat as ollama_chat, list_models
 from app.db.client import close, connect
 from app.settings import get_settings
+from app.routes_api import router as workspace_router
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -26,6 +27,7 @@ async def lifespan(_: FastAPI):
     close()
 
 app = FastAPI(title="Firebox Local AI API", version="0.1.0", lifespan=lifespan)
+app.include_router(workspace_router)
 settings = get_settings()
 app.add_middleware(CORSMiddleware, allow_origins=[settings.frontend_origin], allow_credentials=False, allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 
@@ -58,7 +60,7 @@ async def health():
             db_ok = True
         except PyMongoError:
             pass
-    return {"status": "ok", "ollama": ollama_ok, "mongodb": db_ok, "mode": "local"}
+    return {"status": "ok" if ollama_ok and db_ok else "degraded", "ollama": ollama_ok, "mongodb": db_ok, "mode": "local"}
 
 @app.get("/api/models")
 async def models():

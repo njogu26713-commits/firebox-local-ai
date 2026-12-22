@@ -7,7 +7,7 @@ def test_health_is_real_service_status():
     response = client.get('/api/health')
     assert response.status_code == 200
     payload = response.json()
-    assert payload['status'] == 'ok'
+    assert payload['status'] == ('ok' if payload['ollama'] and payload['mongodb'] else 'degraded')
     assert isinstance(payload['ollama'], bool)
     assert isinstance(payload['mongodb'], bool)
     assert payload['mode'] == 'local'
