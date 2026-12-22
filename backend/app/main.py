@@ -1,6 +1,5 @@
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from typing import Literal
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
@@ -35,6 +34,10 @@ class ChatInput(BaseModel):
 class TargetInput(BaseModel):
     domain: str = Field(min_length=3, max_length=253)
     authorization_confirmed: bool
+
+    @classmethod
+    def validate_domain(cls, value: str) -> str:
+        return value
 
 @app.get("/api/health")
 async def health():
@@ -97,12 +100,12 @@ async def conversations(limit: int = 30, offset: int = 0):
 async def create_assessment(payload: TargetInput):
     if not payload.authorization_confirmed:
         raise HTTPException(400, "Confirm authorization and assessment scope before creating an assessment.")
+    domain = payload.domain.lower().strip().rstrip(".")
+    if any(char in domain for char in "/:@?#") or " " in domain:
+        raise HTTPException(400, "Enter a domain only; paths and URLs are not accepted here.")
     db = getattr(app.state, "db", None)
     if db is None:
         raise HTTPException(503, "MongoDB is unavailable.")
-    domain = payload.domain.lower().strip().rstrip(".")
-    if any(char in domain for char in "/:@?#"):
-        raise HTTPException(400, "Enter a domain only; paths and URLs are not accepted here.")
     record = {"_id": str(uuid4()), "domain": domain, "status": "created", "scope": {"authorized": True}, "created_at": datetime.now(timezone.utc)}
     db.assessments.insert_one(record)
     return {"id": record["_id"], "domain": domain, "status": record["status"]}
