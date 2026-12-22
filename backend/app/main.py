@@ -117,7 +117,7 @@ async def create_assessment(payload: TargetInput):
 
 
 # In production the API serves the built UI from the same loopback origin.
-FRONTEND_DIST = Path(__file__).resolve().parents[2] / ".." / "frontend" / "dist"
+FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 if FRONTEND_DIST.is_dir():
     app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
 
