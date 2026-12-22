@@ -4,7 +4,7 @@ import { Activity, ArrowDown, ArrowUpRight, Bot, ChevronDown, CircleHelp, Comman
 type Model = { name: string };
 type Message = { role: 'user' | 'assistant'; content: string };
 type Health = { ollama: boolean; mongodb: boolean; status: string };
-const API = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+const API = import.meta.env.VITE_API_URL || '';
 
 export default function App() {
   const [health, setHealth] = useState<Health | null>(null);

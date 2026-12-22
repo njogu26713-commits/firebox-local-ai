@@ -1,12 +1,12 @@
 # Firebox Local AI
 
-A local-first Ubuntu workstation for general AI chat and authorized web security work. The current milestone delivers the React/Vite dashboard, FastAPI API, real Ollama model discovery/chat, MongoDB-backed conversations, live dependency status, and an authorization-gated assessment record. It intentionally does not launch scanners yet.
+Firebox is a local-first Ubuntu security workstation. The app runs a real FastAPI backend and React interface, calls the local Ollama API for model discovery/chat, and uses MongoDB for persistent records. The published source repository is not a substitute for a running local instance.
 
-## Requirements
+## Local production run
 
-Ubuntu, Python 3.11+, Node.js 20+, pnpm 10+, MongoDB, and Ollama. Start MongoDB and Ollama locally, then install a model, for example `ollama pull qwen3:4b`.
+Requirements: Ubuntu 22.04+, Python 3.11+, Node.js 20+, pnpm 10+, MongoDB, and Ollama. Install and start Ollama and MongoDB using their official Ubuntu instructions. Pull the configured model, e.g. `ollama pull qwen3:4b`.
 
-## Run locally
+From the repository root:
 
 ```bash
 cp .env.example backend/.env
@@ -14,34 +14,18 @@ python3 -m venv .venv
 . .venv/bin/activate
 pip install -r backend/requirements.txt
 pnpm install
+./scripts/run-local.sh
 ```
 
-In one terminal start the API:
+Open `http://127.0.0.1:8000`. The launcher checks dependencies, builds the production UI and runs the API bound to loopback. It fails with an actionable message if Ollama is unavailable; MongoDB connection health is reported by the real `/api/health` endpoint. For frontend development, run FastAPI on `127.0.0.1:8000` and use `pnpm --dir frontend dev`; Vite proxies `/api` to the backend.
+
+Set `MONGODB_URI`, `MONGODB_DATABASE`, `OLLAMA_URL`, `OLLAMA_MODEL`, `API_PORT` and `REPORTS_DIR` in `backend/.env`. Do not bind the local service to `0.0.0.0` or expose MongoDB/Ollama to the internet. This local build is not configured for public multi-user hosting; it has no user authentication.
+
+## Verification
 
 ```bash
-cd backend
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
-```
-
-In another terminal start the UI:
-
-```bash
-pnpm dev --host 127.0.0.1
-```
-
-Open `http://127.0.0.1:3000`. Configure MongoDB and Ollama only through `backend/.env`. Both services should remain bound to loopback unless you deliberately configure otherwise. An unavailable dependency is reported as unavailable; the application does not fabricate successful responses.
-
-## Checks
-
-```bash
-PYTHONPATH=backend pytest backend/tests
+PYTHONPATH=backend .venv/bin/pytest -q backend/tests
 pnpm --dir frontend build
 ```
 
-## Safety and current scope
-
-Creating an assessment requires the user to confirm ownership or written authorization and stores a domain-only target; creation does not run a test. The terminal and active penetration-test modules are not enabled in this first milestone. Do not use the application against systems without authorization. The code and setup are under active development; review scope and commands before any future active testing feature is used.
-
-## Data and secrets
-
-MongoDB is the only primary data store. Generated PDFs and logs are intended for local disk, not the database. `.env`, logs, reports and local data are excluded from Git. Never add credentials, exported user data, or target-specific private evidence to the public repository.
+The current API covers actual Ollama model discovery and chat, conversation persistence, runtime health checks and authorized scope creation. Assessment creation stores scope but does not launch a scan. Reconnaissance execution, terminal integration, findings lifecycle and PDF generation remain under development and are not claimed as complete. The UI must not imply those workflows ran.

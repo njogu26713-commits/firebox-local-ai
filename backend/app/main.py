@@ -5,6 +5,9 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from pathlib import Path
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pymongo.errors import PyMongoError
 
 from app.ai.ollama import OllamaUnavailable, chat as ollama_chat, list_models
@@ -109,3 +112,19 @@ async def create_assessment(payload: TargetInput):
     record = {"_id": str(uuid4()), "domain": domain, "status": "created", "scope": {"authorized": True}, "created_at": datetime.now(timezone.utc)}
     db.assessments.insert_one(record)
     return {"id": record["_id"], "domain": domain, "status": record["status"]}
+
+
+# In production the API serves the built UI from the same loopback origin.
+FRONTEND_DIST = Path(__file__).resolve().parents[2] / ".." / "frontend" / "dist"
+if FRONTEND_DIST.is_dir():
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def serve_frontend(path: str):
+        candidate = (FRONTEND_DIST / path).resolve()
+        if path and candidate.is_relative_to(FRONTEND_DIST.resolve()) and candidate.is_file():
+            return FileResponse(candidate)
+        index = FRONTEND_DIST / "index.html"
+        if index.is_file():
+            return FileResponse(index)
+        raise HTTPException(404, "Frontend build is missing. Run pnpm --dir frontend build.")
