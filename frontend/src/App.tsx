@@ -11,6 +11,7 @@ export default function App() {
   const [models, setModels] = useState<Model[]>([]);
   const [model, setModel] = useState('qwen3:4b');
   const [messages, setMessages] = useState<Message[]>([]);
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [target, setTarget] = useState('');
@@ -32,10 +33,10 @@ export default function App() {
     if (!text || busy) return;
     setDraft(''); setMessages(items => [...items, { role: 'user', content: text }]); setBusy(true); setNotice('');
     try {
-      const response = await fetch(`${API}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, model }) });
+      const response = await fetch(`${API}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, model, conversation_id: conversationId }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'Local AI request failed.');
-      setMessages(items => [...items, { role: 'assistant', content: data.answer }]);
+      setConversationId(data.conversation_id); setMessages(items => [...items, { role: 'assistant', content: data.answer }]);
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not reach local API.'); }
     finally { setBusy(false); }
   }
@@ -54,7 +55,7 @@ export default function App() {
   return <div className="shell">
     <aside className="sidebar">
       <div className="brand"><div className="brand-mark"><Shield size={20} strokeWidth={2.4}/><span/></div><div><b>FIREBOX</b><small>LOCAL AI WORKSTATION</small></div><button className="icon-button close-nav" aria-label="Close menu"><X size={18}/></button></div>
-      <button className="new-chat" onClick={() => { setMessages([]); setNotice(''); }}><Plus size={16}/> New conversation <kbd>⌘ K</kbd></button>
+      <button className="new-chat" onClick={() => { setMessages([]); setConversationId(null); setNotice(''); }}><Plus size={16}/> New conversation <kbd>⌘ K</kbd></button>
       <div className="nav-label">WORKSPACE</div>
       <nav className="nav-list">
         <a className="active" href="#chat"><MessageSquareText/><span>AI Assistant</span><span className="nav-hot"/></a>
@@ -75,7 +76,7 @@ export default function App() {
         <div className="page-heading"><div><div className="eyebrow"><span className="orange-line"/> FIREBOX CONSOLE <span className="dot-sep">/</span> SESSION 01</div><h1>Security, with context.</h1><p>Investigate authorized targets with your local AI and a transparent toolchain.</p></div><button className="history-button"><History size={16}/> History <ChevronDown size={14}/></button></div>
         <div className="workbench">
           <section className="chat-panel">
-            <div className="chat-head"><div className="ai-symbol"><Bot size={19}/></div><div className="model-control"><span className="model-name">{model}</span><span className="model-state"><i/> LOCAL MODEL</span><select aria-label="Select Ollama model" value={model} onChange={e => setModel(e.target.value)}><option value={model}>{model}</option>{models.filter(item => item.name !== model).map(item => <option key={item.name} value={item.name}>{item.name}</option>)}</select></div><span className="secure-label"><Shield size={13}/> PRIVATE SESSION</span></div>
+            <div className="chat-head"><div className="ai-symbol"><Bot size={19}/></div><div className="model-control"><span className="model-name">{model}</span><span className="model-state"><i/> {models.some(item => item.name === model) ? 'LOCAL MODEL' : 'MODEL UNAVAILABLE'}</span><select aria-label="Select Ollama model" value={model} onChange={e => setModel(e.target.value)}>{models.length === 0 && <option value={model}>{model} · unavailable</option>}{models.filter(item => item.name !== model).map(item => <option key={item.name} value={item.name}>{item.name}</option>)}</select></div><span className="secure-label"><Shield size={13}/> PRIVATE SESSION</span></div>
             <div className="messages">
               {messages.length === 0 ? <div className="welcome"><div className="welcome-mark"><Shield size={34}/><span/></div><div className="welcome-kicker">LOCAL AI / SESSION READY</div><h2>Your investigation<br/>starts with a question.</h2><p>Ask anything—or define an authorized target to begin a scoped assessment.</p><div className="suggestions"><button onClick={() => setDraft('Check my local Ollama and MongoDB connection status.')}>Check my local runtime <ArrowUpRight size={14}/></button><button onClick={() => setShowScope(true)}>Scope an authorized target <ArrowUpRight size={14}/></button></div></div> : <div className="message-list">{messages.map((item, i) => <div key={`${i}-${item.role}`} className={`message ${item.role}`}><div className="message-avatar">{item.role === 'assistant' ? <Bot size={15}/> : 'YOU'}</div><div><span className="message-role">{item.role === 'assistant' ? 'FIREBOX AI' : 'YOU'}</span><p>{item.content}</p></div></div>)}{busy && <div className="working"><span className="live-dot"/> Waiting for local model…</div>}</div>}
             </div>
